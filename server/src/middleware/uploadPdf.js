@@ -1,10 +1,10 @@
 import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import multer from "multer";
 
-export const uploadDirectory = join(dirname(fileURLToPath(import.meta.url)), "../../uploads");
+export const uploadDirectory = join(tmpdir(), "smart-library-uploads");
 mkdirSync(uploadDirectory, { recursive: true });
 
 const storage = multer.diskStorage({
@@ -14,7 +14,7 @@ const storage = multer.diskStorage({
 
 export const uploadPdf = multer({
   storage,
-  limits: { fileSize: 20 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, callback) => {
     if (file.mimetype !== "application/pdf" || !file.originalname.toLowerCase().endsWith(".pdf")) {
       const error = new Error("Choose a PDF file to upload.");

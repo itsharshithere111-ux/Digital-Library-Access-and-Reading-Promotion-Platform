@@ -6,6 +6,12 @@
     "client",
     "server"
   ],
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
+  },
   "scripts": {
     "dev": "concurrently -k -n API,WEB \"npm --workspace server run dev\" \"npm --workspace client run dev\"",
     "build": "npm --workspace client run build",

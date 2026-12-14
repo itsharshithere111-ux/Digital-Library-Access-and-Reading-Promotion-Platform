@@ -1,6 +1,6 @@
 node_modules/
 client/dist/
-server/uploads/
+.vercel/
 .env
 .env.*
 !.env.example

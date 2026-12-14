@@ -11,7 +11,7 @@ const bookSchema = new mongoose.Schema(
     totalCopies: { type: Number, min: 0, required: true, default: 1 },
     availableCopies: { type: Number, min: 0, required: true, default: 1 },
     digitalUrl: { type: String, trim: true, default: "" },
-    digitalFileName: { type: String, default: "" },
+    digitalBlobUrl: { type: String, default: "" },
     digitalOriginalName: { type: String, default: "" },
     popularity: { type: Number, min: 0, default: 0 },
   },

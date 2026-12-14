@@ -1,13 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
-import { open } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { del, put } from "@vercel/blob";
 import Book from "../models/Book.js";
 import Loan from "../models/Loan.js";
 import User from "../models/User.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { uploadDirectory, uploadPdf } from "../middleware/uploadPdf.js";
-import { unlink } from "node:fs/promises";
 
 const router = Router();
 router.use(requireAuth, requireRole("admin"));
@@ -31,15 +31,12 @@ const bookSchema = z.object({
   path: ["availableCopies"],
 });
 
-async function removeUploadedPdf(fileName) {
-  if (!fileName || !/^[a-f\d-]+\.pdf$/i.test(fileName)) {
-    throw new Error("Stored PDF filename is invalid.");
+async function removeUploadedPdf(blobUrl) {
+  const parsedUrl = new URL(blobUrl);
+  if (parsedUrl.protocol !== "https:" || !parsedUrl.hostname.endsWith(".public.blob.vercel-storage.com")) {
+    throw new Error("Stored PDF URL is not a public Vercel Blob URL.");
   }
-  try {
-    await unlink(join(uploadDirectory, fileName));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+  await del(blobUrl);
 }
 
 router.get("/stats", async (req, res, next) => {
@@ -136,46 +133,49 @@ router.patch("/users/:id/status", async (req, res, next) => {
 });
 
 router.post("/books/:id/digital", uploadPdf.single("pdf"), async (req, res, next) => {
+  let blobUrl;
   let saved = false;
   try {
     if (!req.file) return res.status(400).json({ message: "Choose a PDF file to upload." });
     const book = await Book.findById(req.params.id);
-    if (!book) {
-      await removeUploadedPdf(req.file.filename);
-      return res.status(404).json({ message: "Book not found." });
-    }
-    const handle = await open(req.file.path, "r");
-    let signature;
-    try {
-      const buffer = Buffer.alloc(5);
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-      signature = bytesRead === 5 ? buffer.toString("ascii") : "";
-    } finally {
-      await handle.close();
-    }
+    if (!book) return res.status(404).json({ message: "Book not found." });
+    const file = await readFile(req.file.path);
+    const signature = file.subarray(0, 5).toString("ascii");
     if (signature !== "%PDF-") {
-      await removeUploadedPdf(req.file.filename);
       return res.status(400).json({ message: "The selected file is not a valid PDF." });
     }
 
-    const previousFile = book.digitalFileName;
-    const apiOrigin = (process.env.API_PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
-    book.digitalFileName = req.file.filename;
+    const blob = await put(`books/${book.id}/${randomUUID()}.pdf`, file, {
+      access: "public",
+      addRandomSuffix: true,
+      contentType: "application/pdf",
+    });
+    blobUrl = blob.url;
+    const previousBlobUrl = book.digitalBlobUrl;
+    book.digitalBlobUrl = blob.url;
     book.digitalOriginalName = req.file.originalname.slice(0, 180);
-    book.digitalUrl = `${apiOrigin}/uploads/${req.file.filename}`;
+    book.digitalUrl = blob.url;
     await book.save();
     saved = true;
-    if (previousFile) await removeUploadedPdf(previousFile);
+    if (previousBlobUrl) await removeUploadedPdf(previousBlobUrl);
     res.json({ book, message: "PDF uploaded and linked to the book." });
   } catch (error) {
-    if (req.file && !saved) {
+    if (blobUrl && !saved) {
       try {
-        await removeUploadedPdf(req.file.filename);
+        await removeUploadedPdf(blobUrl);
       } catch (cleanupError) {
-        return next(cleanupError);
+        console.error("Could not remove an unlinked PDF from Vercel Blob.", cleanupError);
       }
     }
     next(error);
+  } finally {
+    if (req.file) {
+      try {
+        await unlink(req.file.path);
+      } catch (error) {
+        if (error.code !== "ENOENT") console.error("Could not remove a temporary PDF upload.", error);
+      }
+    }
   }
 });
 
@@ -200,8 +200,17 @@ router.patch("/books/:id", async (req, res, next) => {
     if (parsed.data.totalCopies < issuedCount) {
       return res.status(400).json({ message: `At least ${issuedCount} copies are currently issued; total copies cannot be lower.` });
     }
+    const previousBlobUrl = book.digitalBlobUrl;
+    const previousDigitalUrl = book.digitalUrl;
     book.set({ ...parsed.data, availableCopies: parsed.data.totalCopies - issuedCount });
+    if (previousBlobUrl && parsed.data.digitalUrl !== previousDigitalUrl) {
+      book.digitalBlobUrl = "";
+      book.digitalOriginalName = "";
+    }
     await book.save();
+    if (previousBlobUrl && parsed.data.digitalUrl !== previousDigitalUrl) {
+      await removeUploadedPdf(previousBlobUrl);
+    }
     res.json({ book, message: "Book details updated." });
   } catch (error) {
     next(error);
@@ -216,7 +225,7 @@ router.delete("/books/:id", async (req, res, next) => {
       return res.status(409).json({ message: "Return all issued copies before removing this book." });
     }
     await book.deleteOne();
-    if (book.digitalFileName) await removeUploadedPdf(book.digitalFileName);
+    if (book.digitalBlobUrl) await removeUploadedPdf(book.digitalBlobUrl);
     res.json({ message: "Book removed from the catalogue." });
   } catch (error) {
     next(error);
