@@ -12,7 +12,7 @@ smart-library/
 ├── server/                 # Express API + MongoDB models and routes
 │   ├── src/
 │   └── scripts/
-├── package.json            # Workspace scripts and shared install
+├── package.json            # Single root package for the frontend and API
 ├── vercel.json             # Vercel build, API, and SPA routing
 └── README.md
 ```
@@ -94,7 +94,7 @@ The Vite development server proxies `/api` to the local Express server. Producti
 The repository includes Vercel configuration for a single deployment: Vite serves the frontend, and the Express API runs as a Vercel Function. The API function reuses a MongoDB connection between warm invocations.
 
 1. Create a MongoDB Atlas cluster and database. Add a database user and copy the connection URI. In Atlas, allow connections from Vercel. For a student project on the free tier, this commonly means allowing `0.0.0.0/0`; use stronger network restrictions if your hosting plan supports static egress IPs.
-2. In Vercel, choose **Add New → Project**, import `itsharshithere111-ux/Digital-Library-Access-and-Reading-Promotion-Platform`, and keep the repository root as the project root. The checked-in `vercel.json` sets the build command and output directory.
+2. In Vercel, choose **Add New → Project**, import `itsharshithere111-ux/Digital-Library-Access-and-Reading-Promotion-Platform`, and keep the repository root (`./`) as the project root. Deploy it as one project; do not import the `client` or `server` folders as separate projects. The root `package.json` and checked-in `vercel.json` configure the Vite build (`npm run build`, output `client/dist`) and API function.
 3. Before deploying, add these environment variables to the Vercel project for Production and Preview:
    - `MONGODB_URI` — your Atlas connection URI, with the database name set to `smart-library`.
    - `JWT_SECRET` — a long, unique random value. Do not reuse the example value.

@@ -1,8 +1,10 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import { connectDatabase } from "../src/config/db.js";
 import User from "../src/models/User.js";
+
+dotenv.config({ path: new URL("../.env", import.meta.url) });
 
 const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 if (!ADMIN_NAME || !ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 12) {

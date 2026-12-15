@@ -1,7 +1,9 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { connectDatabase } from "../src/config/db.js";
 import Book from "../src/models/Book.js";
+
+dotenv.config({ path: new URL("../.env", import.meta.url) });
 
 const books = [
   {

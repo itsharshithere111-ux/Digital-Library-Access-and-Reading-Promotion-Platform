@@ -2,10 +2,7 @@
   "name": "smart-library",
   "version": "1.0.0",
   "private": true,
-  "workspaces": [
-    "client",
-    "server"
-  ],
+  "type": "module",
   "engines": {
     "node": ">=22"
   },
@@ -13,12 +10,35 @@
     "zod": "^4.6.7"
   },
   "scripts": {
-    "dev": "concurrently -k -n API,WEB \"npm --workspace server run dev\" \"npm --workspace client run dev\"",
-    "build": "npm --workspace client run build",
-    "seed:books": "npm --workspace server run seed:books",
-    "seed:admin": "npm --workspace server run seed:admin"
+    "dev": "concurrently -k -n API,WEB \"node --watch server/src/server.js\" \"vite --host 0.0.0.0\"",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/src/server.js",
+    "seed:books": "node server/scripts/seedBooks.js",
+    "seed:admin": "node server/scripts/seedAdmin.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.468.0",
+    "mongoose": "^9.13.5",
+    "multer": "^2.5.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.2",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.0.5"
   }
 }
